@@ -17,22 +17,34 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import plotly.graph_objects as go
+from matplotlib.colors import to_rgba
 from pydantic import ConfigDict
 
 from trendify.base.helpers import Tag
+from trendify.color import to_css_rgba
 from trendify.formats.format2d import AxisScale, PlottableData2D
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
+    from matplotlib.legend import Legend as MplLegend
 
     from trendify.formats.format2d import Format2D
     from trendify.styling.grid import Grid
+    from trendify.styling.legend import Legend
 
 
 __all__ = ["PlotlyFigure", "SingleAxisFigure"]
 
 logger = logging.getLogger(__name__)
+
+_CLEAR = "rgba(0,0,0,0)"
+
+
+def _scale_alpha(color: Any, scale: float) -> tuple[float, float, float, float]:
+    r, g, b, a = to_rgba(color)
+    return (r, g, b, a * scale)
+
 
 # This pipeline only ever renders headlessly (batch CLI/worker processes, no interactive
 # window), so pin the backend explicitly before the first figure is ever created. Left
@@ -60,7 +72,7 @@ class SingleAxisFigure:
     """Matplotlib axis to which data will be plotted."""
 
     @classmethod
-    def new(cls, tag: Tag):
+    def new(cls, tag: Tag) -> Self:
         """
         Creates new figure and axis.  Returns new instance of this class.
 
@@ -90,7 +102,9 @@ class SingleAxisFigure:
         if format2d.title_ax is not None:
             self.ax.set_title(format2d.title_ax)
         if format2d.title_fig is not None:
-            self.fig.suptitle(format2d.title_fig)
+            suptitle = self.fig.suptitle(format2d.title_fig)
+            if format2d.text_color is not None:
+                suptitle.set_color(format2d.text_color)
 
         leg = None
         if format2d.legend is not None:
@@ -110,9 +124,7 @@ class SingleAxisFigure:
                         **kwargs,
                     )
                     leg.set_zorder(level=format2d.legend.zorder)
-
-                    if leg is not None and format2d.legend.edgecolor:
-                        leg.get_frame().set_edgecolor(format2d.legend.edgecolor)
+                    self._color_legend(leg, format2d.legend, format2d)
 
         if format2d.label_x is not None:
             self.ax.set_xlabel(xlabel=format2d.label_x)
@@ -128,9 +140,46 @@ class SingleAxisFigure:
         if format2d.grid is not None:
             self.apply_grid(format2d.grid)
 
+        self._apply_colors(format2d)
+
         self.fig.set_size_inches(format2d.figure_width, format2d.figure_height)
         self.fig.tight_layout(rect=(0, 0.03, 1, 0.95))
         return self
+
+    def _apply_colors(self, format2d: Format2D) -> None:
+        if format2d.background_color is not None:
+            self.fig.patch.set_facecolor(format2d.background_color)
+        if format2d.has_background:
+            # The axes patch sits on top of the figure patch, so it's cleared unless given
+            # its own color: repeating a translucent figure color here would stack it and
+            # make the plot area more opaque than the margins around it.
+            plot_color = format2d.plot_background_color
+            self.ax.patch.set_facecolor("none" if plot_color is None else plot_color)
+
+        if format2d.text_color is not None:
+            for text in (self.ax.title, self.ax.xaxis.label, self.ax.yaxis.label):
+                text.set_color(format2d.text_color)
+            self.ax.tick_params(which="both", labelcolor=format2d.text_color)
+
+        if format2d.axis_color is not None:
+            for spine in self.ax.spines.values():
+                spine.set_edgecolor(format2d.axis_color)
+            self.ax.tick_params(which="both", color=format2d.axis_color)
+
+    @staticmethod
+    def _color_legend(leg: MplLegend, legend: Legend, format2d: Format2D) -> None:
+        frame = leg.get_frame()
+        # `framealpha` is stored as a patch-wide alpha, which would override the alpha of
+        # any color given, so it's cleared here and multiplied into each color instead.
+        frame.set_alpha(None)
+        face: Any = legend.facecolor
+        if face is None:
+            face = "none" if format2d.has_background else frame.get_facecolor()
+        frame.set_facecolor(_scale_alpha(face, legend.framealpha))
+        frame.set_edgecolor(_scale_alpha(legend.edgecolor, legend.framealpha))
+        if format2d.text_color is not None:
+            for text in (*leg.get_texts(), leg.get_title()):
+                text.set_color(format2d.text_color)
 
     def apply_grid(self, grid: Grid) -> None:
         self.ax.set_axisbelow(True)
@@ -179,6 +228,13 @@ class SingleAxisFigure:
 
         """
         logger.debug(f"Saving matplotlib figure for {self.tag = } to {path} ({dpi = })")
+        is_jpeg = Path(path).suffix.lower() in (".jpg", ".jpeg")
+        if is_jpeg and to_rgba(self.fig.patch.get_facecolor())[3] < 1:
+            logger.warning(
+                f"Background of {self.tag = } is translucent but JPEG has no alpha channel, "
+                f"so it's blended against white in '{path}'. Use a '.png' or '.svg' "
+                f"renderer to keep the transparency."
+            )
         if dpi is not None:
             self.fig.savefig(path, dpi=dpi)
         else:
@@ -211,7 +267,7 @@ class PlotlyFigure:
     multiple records share a style."""
 
     @classmethod
-    def new(cls, tag: Tag):
+    def new(cls, tag: Tag) -> Self:
         """
         Creates new figure and axis.  Returns new instance of this class.
 
@@ -255,7 +311,7 @@ class PlotlyFigure:
 
         # Set axis ranges
         def _log10(v: float | None) -> float | None:
-            return None if v is None else np.log10(v)
+            return None if v is None else float(np.log10(v))
 
         if format2d.lim_x[0] is not None or format2d.lim_x[1] is not None:
             if "xaxis" not in layout_updates:
@@ -302,13 +358,33 @@ class PlotlyFigure:
             layout_updates["yaxis"]["type"] = format2d.scale_y.value
 
         # Set legend
-        if format2d.legend is not None:
-            layout_updates["showlegend"] = format2d.legend.visible
-            layout_updates["legend"] = dict(
-                title=format2d.legend.title,
-                bordercolor=format2d.legend.edgecolor,
-                **format2d.legend.plotly_location,
+        legend = format2d.legend
+        legend_updates: dict[str, Any] = {}
+        if legend is not None:
+            layout_updates["showlegend"] = legend.visible
+            legend_updates = dict(
+                title=legend.title,
+                bordercolor=to_css_rgba(legend.edgecolor, legend.framealpha),
+                **legend.plotly_location,
             )
+        # Plotly's legend box defaults to the paper color, so over a custom background it's
+        # cleared unless given its own color: a translucent one would otherwise stack.
+        if legend is not None and legend.facecolor is not None:
+            legend_updates["bgcolor"] = to_css_rgba(legend.facecolor, legend.framealpha)
+        elif format2d.has_background:
+            legend_updates["bgcolor"] = _CLEAR
+        if legend_updates:
+            layout_updates["legend"] = legend_updates
+
+        # Set colors, layered the same way as on the matplotlib figure
+        if format2d.background_color is not None:
+            layout_updates["paper_bgcolor"] = to_css_rgba(format2d.background_color)
+        if format2d.plot_background_color is not None:
+            layout_updates["plot_bgcolor"] = to_css_rgba(format2d.plot_background_color)
+        elif format2d.background_color is not None:
+            layout_updates["plot_bgcolor"] = _CLEAR
+        if format2d.text_color is not None:
+            layout_updates["font"] = {"color": to_css_rgba(format2d.text_color)}
 
         # Apply grid if specified
         if format2d.grid is not None:
@@ -316,6 +392,22 @@ class PlotlyFigure:
 
         # Update layout
         self.fig.update_layout(**layout_updates)
+
+        if format2d.axis_color is not None:
+            color = to_css_rgba(format2d.axis_color)
+            # Plotly draws no axis lines or tick marks by default, so they're switched on to
+            # have something to color, boxed in on all four sides like the matplotlib axes.
+            axis: dict[str, Any] = {
+                "showline": True,
+                "mirror": True,
+                "linecolor": color,
+                "ticks": "outside",
+                "tickcolor": color,
+            }
+            if format2d.grid is not None and format2d.grid.enable_minor_ticks:
+                axis["minor"] = {"ticks": "outside", "tickcolor": color}
+            self.fig.update_xaxes(**axis)
+            self.fig.update_yaxes(**axis)
         return self
 
     def apply_grid(self, grid: Grid) -> None:

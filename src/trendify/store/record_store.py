@@ -136,9 +136,9 @@ class RecordStore:
                 "SELECT COALESCE(MAX(id), 0) + 1 FROM records"
             ).fetchone()[0]
 
-            pending_record_rows: list[tuple] = []
-            pending_tag_rows: list[tuple] = []
-            table_entry_rows: list[tuple] = []
+            pending_record_rows: list[tuple[object, ...]] = []
+            pending_tag_rows: list[tuple[object, ...]] = []
+            table_entry_rows: list[tuple[object, ...]] = []
 
             for record_id, record in zip(
                 range(next_id, next_id + len(records)), records

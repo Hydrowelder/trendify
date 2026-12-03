@@ -41,7 +41,7 @@ from trendify.plotting.scatter import Scatter2D
 from trendify.plotting.trace import Trace2D
 from trendify.store.record_store import RecordStore
 from trendify.store.tags import decode_tag
-from trendify.viewer.hydration import RunnerClosed
+from trendify.viewer.hydration import HydrationRunner, RunnerClosed
 from trendify.viewer.plot_config import HoverMode, InterpMode, LineMode
 from trendify.viewer.tag_tree import TagNode, build_tag_tree
 
@@ -104,7 +104,7 @@ async def _run[T](request: Request, build: Callable[[RecordStore], T]) -> T:
     Runs `build` against a read-only `RecordStore` on a worker thread, so SQLite and plot
     building never block the event loop (which a host app embedding the viewer shares).
     """
-    runner = (
+    runner: HydrationRunner = (
         request.app.state.hydration_runner
         if _is_hydration_request(request)
         else request.app.state.runner
@@ -118,7 +118,7 @@ async def _run[T](request: Request, build: Callable[[RecordStore], T]) -> T:
 
 
 async def _cached[T](
-    request: Request, cache_key: tuple, build: Callable[[], Awaitable[T]]
+    request: Request, cache_key: tuple[object, ...], build: Callable[[], Awaitable[T]]
 ) -> T:
     """
     Response cache, least-recently-used and capped at `_MAX_CACHED_RESPONSES`: `.db` files are
@@ -126,7 +126,7 @@ async def _cached[T](
     expensive work only needs to run once per distinct cache key -- whichever request
     (hydration or a real click) happens to compute it first, the other reuses the result.
     """
-    cache: OrderedDict[tuple, object] = request.app.state.response_cache
+    cache: OrderedDict[tuple[object, ...], object] = request.app.state.response_cache
     if cache_key in cache:
         cache.move_to_end(cache_key)
     else:

@@ -1,5 +1,17 @@
 # Changelog
 
+## Version 2.0.5 (2026-12-02)
+
+- Added new color options for plots. They support transparency and apply to both saved images and the viewer
+    - Backgrounds for the whole figure (`Format2D(background_color=...)`) or just the plot area (`plot_background_color`)
+    - Titles, labels, and legend text (`text_color`), plus axis lines and tick marks (`axis_color`)
+    - The legend box (`Legend(facecolor=...)`), which is otherwise clear when a background color is set
+    - To keep transparency in saved images, use a `.png` or `.svg` renderer (the default `.jpg` blends it with white)
+- Grid colors set with `Format2D(grid=...)` now show in the viewer instead of being replaced by the light or dark theme
+- Fixed the viewer failing to draw a plot when `Legend(edgecolor=...)` used a matplotlib-only color name like `"k"`
+- Invalid legend colors are now reported as soon as the `Legend` is created
+- Security patches
+
 ## Version 2.0.4 (2026-10-17)
 
 - Added support for Python 3.15

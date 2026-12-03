@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from trendify.base.record import Record
+from trendify.color import ColorSpec
 from trendify.styling.grid import Grid
 from trendify.styling.legend import Legend
 
@@ -99,11 +100,39 @@ class Format2D(Record):
     figure_height: float = 4.8
     """Sets the height of the rendered figure in inches."""
 
+    background_color: ColorSpec | None = None
+    """Sets the background color of the whole figure, including the plot area unless
+    `plot_background_color` is also set. Accepts any matplotlib color (see
+    [ColorSpec][trendify.color.ColorSpec]). `None` keeps the renderer's default.
+
+    Transparency is only preserved by file formats with an alpha channel, such as
+    `Rastered(filetype=".png")` or `Vector()`. The default `.jpg` blends it against white."""
+
+    plot_background_color: ColorSpec | None = None
+    """Sets the background color of the plot area (inside the axes) only. It's drawn on top
+    of `background_color`, so a translucent value blends with it."""
+
+    text_color: ColorSpec | None = None
+    """Sets the color of the titles, axis labels, tick labels and legend text."""
+
+    axis_color: ColorSpec | None = None
+    """Sets the color of the axis lines and tick marks. Grid lines are colored by `grid`."""
+
     renderer: Rastered | Vector = Field(default_factory=Rastered, discriminator="type")
     """Chooses the saved file format: `Rastered` for a raster image at a configurable `dpi`,
     or `Vector` for a vector image."""
 
     model_config = ConfigDict(extra="forbid")
+
+    @property
+    def has_background(self) -> bool:
+        """
+        Whether either background color is set, which also leaves the legend box clear
+        unless `Legend.facecolor` is set.
+        """
+        return (
+            self.background_color is not None or self.plot_background_color is not None
+        )
 
 
 class PlottableData2D(Record, ABC):

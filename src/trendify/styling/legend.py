@@ -9,6 +9,7 @@ from enum import StrEnum
 from typing import Any
 
 from trendify.base.helpers import HashableBase
+from trendify.color import ColorSpec
 
 __all__ = ["Legend", "LegendLocation"]
 
@@ -67,7 +68,12 @@ class Legend(HashableBase):
     """Title displayed above the legend entries."""
 
     framealpha: float = 1
-    """Opacity of the legend background. 1 is fully opaque, 0 is fully transparent."""
+    """Opacity of the legend background and border. 1 is fully opaque, 0 is fully
+    transparent. Multiplies any alpha already in `facecolor` or `edgecolor`."""
+
+    facecolor: ColorSpec | None = None
+    """Color of the legend background. `None` keeps the renderer's default, except that the
+    box is left clear when the `Format2D` sets a background color."""
 
     loc: LegendLocation = LegendLocation.BEST
     """Anchor point for the legend (e.g., upper right, lower left). See `LegendLocation`
@@ -79,7 +85,7 @@ class Legend(HashableBase):
     fancybox: bool = True
     """Whether to draw a rounded (True) or square (False) legend frame."""
 
-    edgecolor: str = "black"
+    edgecolor: ColorSpec = "black"
     """Color of the legend frame border."""
 
     zorder: int = 1000
@@ -99,7 +105,7 @@ class Legend(HashableBase):
         }
 
     @property
-    def plotly_location(self) -> dict:
+    def plotly_location(self) -> dict[str, Any]:
         """
         Convert matplotlib legend location to Plotly legend position parameters.
 

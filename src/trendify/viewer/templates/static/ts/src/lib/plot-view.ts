@@ -108,10 +108,22 @@ const DARK_THEME_LAYOUT = {
   "hoverlabel.font.color": "#e2e8f0",
 };
 
-function currentThemeLayout() {
-  return document.documentElement.classList.contains("dark")
+/** Looks up a dotted `Plotly.relayout` key (e.g. "xaxis.gridcolor") in a layout object. */
+function layoutValue(layout: unknown, key: string): unknown {
+  return key
+    .split(".")
+    .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], layout);
+}
+
+/** The active theme's colors, as defaults only: anything the server's layout already sets (from
+ * a tag's `Format2D`) is left out, so the theme doesn't paint over it. */
+function currentThemeLayout(serverLayout?: Record<string, unknown>) {
+  const theme = document.documentElement.classList.contains("dark")
     ? DARK_THEME_LAYOUT
     : LIGHT_THEME_LAYOUT;
+  return Object.fromEntries(
+    Object.entries(theme).filter(([key]) => layoutValue(serverLayout, key) === undefined),
+  );
 }
 
 /**
@@ -206,7 +218,9 @@ export function plotView() {
 
       const handleThemeChange = () => {
         const el = this.$refs.plot;
-        if (el && el.offsetParent !== null) Plotly.relayout(el, currentThemeLayout());
+        if (el && el.offsetParent !== null) {
+          Plotly.relayout(el, currentThemeLayout(this.lastResponse?.layout));
+        }
       };
 
       document.addEventListener("keydown", handleKeydown);
@@ -310,8 +324,10 @@ export function plotView() {
       }
 
       const el = this.$refs.plot;
-      // Copied for the same reason as the traces above (zoomRange gets baked in below).
-      const layout: Partial<Layout> = { ...(response.layout as Partial<Layout>) };
+      // Deep-copied for the same reason as the traces above. Plotly writes into the nested
+      // objects of the layout it's given, so a theme color applied below would otherwise reach
+      // the cached response and look server-set from then on.
+      const layout = JSON.parse(JSON.stringify(response.layout)) as Partial<Layout>;
       // Every re-render replaces the server's fresh (autoranged) layout wholesale, so a
       // previously-captured zoom/pan has to be re-applied on top of it each time -- otherwise
       // changing a setting (or switching tags) would silently reset the user's zoom.
@@ -326,7 +342,7 @@ export function plotView() {
         responsive: true,
         displaylogo: false,
       });
-      Plotly.relayout(el, currentThemeLayout());
+      Plotly.relayout(el, currentThemeLayout(response.layout));
 
       if (!this._zoomListenerAttached) {
         this._zoomListenerAttached = true;

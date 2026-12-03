@@ -2,13 +2,14 @@
 
 import csv
 from pathlib import Path
+from typing import Any
 
 import tabulate
 
 _EXAMPLE_TABLES_DIR = Path(__file__).parent / "example_data" / "trendify" / "assets"
 
 
-def on_pre_build(config: dict) -> None:
+def on_pre_build(config: dict[str, Any]) -> None:
     """Regenerate example report tables so docs always reflect the current to_tables output."""
     for csv_path in _EXAMPLE_TABLES_DIR.rglob("*.csv"):
         _csv_to_md(csv_path)

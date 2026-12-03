@@ -41,6 +41,8 @@ from trendify.cli import (
 )
 from trendify.color import (
     Color,
+    ColorSpec,
+    to_css_rgba,
 )
 from trendify.examples import (
     example_record_generator,
@@ -146,6 +148,7 @@ __all__ = [
     "AxLine",
     "AxisScale",
     "Color",
+    "ColorSpec",
     "Format2D",
     "Grid",
     "GridAxis",
@@ -241,6 +244,7 @@ __all__ = [
     "tag_to_path_parts",
     "tag_tree",
     "tags",
+    "to_css_rgba",
     "trace",
     "typing",
     "viewer",

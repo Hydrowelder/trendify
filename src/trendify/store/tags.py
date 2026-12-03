@@ -43,7 +43,7 @@ def decode_tag(tag_key: str) -> Tag:
         (Tag): decoded tag
 
     """
-    decoded = json.loads(tag_key)
+    decoded: str | int | list[str | int] = json.loads(tag_key)
     if isinstance(decoded, list):
         return tuple(decoded)
     return decoded
