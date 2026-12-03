@@ -29,10 +29,14 @@ from trendify.generator.table_builder import TableBuilder
 from trendify.generator.xy_data_plotter import XYDataPlotter
 from trendify.log import create_queue_listener
 from trendify.log import worker_init as _init_worker_logging
+from trendify.plotting.annotation import Annotation2D
 from trendify.plotting.axline import AxLine
+from trendify.plotting.axspan import AxSpan
+from trendify.plotting.figure import SingleAxisFigure
 from trendify.plotting.histogram import HistogramEntry
 from trendify.plotting.point import Point2D
 from trendify.plotting.scatter import Scatter2D
+from trendify.plotting.shape import Shape2D
 from trendify.plotting.trace import Trace2D
 from trendify.progress import ProgressCallback, ProgressEvent
 from trendify.store.record_store import RecordStore
@@ -95,9 +99,25 @@ def _render_tag_assets(
     scatters = store.get_records_of_type(Scatter2D, tag=tag)
     axlines = store.get_records_of_type(AxLine, tag=tag)
     histogram_entries = store.get_records_of_type(HistogramEntry, tag=tag)
+    shapes = store.get_records_of_type(Shape2D, tag=tag)
+    annotations = store.get_records_of_type(Annotation2D, tag=tag)
+    spans = store.get_records_of_type(AxSpan, tag=tag)
 
-    if not (points or traces or scatters or axlines or histogram_entries):
+    if not (
+        points
+        or traces
+        or scatters
+        or axlines
+        or histogram_entries
+        or shapes
+        or annotations
+        or spans
+    ):
         return
+
+    if histogram_entries and format2d is not None and format2d.is_polar:
+        logger.warning(f"Histograms aren't drawn on polar plots, skipping for {tag = }")
+        histogram_entries = []
 
     # Points/traces/scatters/axlines and histogram entries all draw onto the same
     # `SingleAxisFigure`/axes and get saved once, rather than forcing histogram data onto a
@@ -109,6 +129,10 @@ def _render_tag_assets(
         traces=traces,
         axlines=axlines,
         scatters=scatters,
+        shapes=shapes,
+        annotations=annotations,
+        spans=spans,
+        saf=SingleAxisFigure.new(tag, format2d),
     )
     if histogram_entries:
         Histogrammer.handle_histogram_entries(

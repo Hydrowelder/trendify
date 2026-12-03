@@ -3,6 +3,7 @@ hide:
   - navigation
 #   - toc
 ---
+
 <style>
   .md-typeset h1,
   .md-content__button {
@@ -20,29 +21,35 @@ hide:
 # trendify: Efficient Plotting and Table Building
 
 <p align="center">
-  <a href="https://pypi.org/project/trendify2/" class="badge-link" style="text-decoration:none;">
+  <a href="https://pypi.org/project/trendify2" class="badge-link" style="text-decoration:none;">
     <img src="https://img.shields.io/pypi/v/trendify2.svg?cacheSeconds=300" alt="PyPI version">
   </a>
-  <a href="https://pypi.org/project/trendify2/" class="badge-link">
-    <img src="https://img.shields.io/pypi/pyversions/trendify2.svg?cacheSeconds=86400" alt="Python versions" style="text-decoration:none;">
+  <a href="https://pypi.org/project/trendify2" class="badge-link" style="text-decoration:none;">
+    <img src="https://img.shields.io/pypi/pyversions/trendify2.svg?cacheSeconds=86400" alt="Python versions">
   </a>
   <a href="https://github.com/Hydrowelder/trendify/actions/workflows/publish.yml" class="badge-link" style="text-decoration:none;">
     <img src="https://github.com/Hydrowelder/trendify/actions/workflows/publish.yml/badge.svg?branch=main" alt="Tests & Release Status">
   </a>
-  <a href="https://github.com/Hydrowelder/trendify/actions/workflows/workflow.yml" class="badge-link" style="text-decoration:none;">
-    <img src="https://raw.githubusercontent.com/Hydrowelder/trendify/refs/heads/main/docs/assets/coverage-badge.svg" alt="Coverage">
+  <a href="https://github.com/astral-sh/uv" class="badge-link" style="text-decoration:none;">
+    <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json" alt="uv">
   </a>
   <a href="https://github.com/astral-sh/ruff" class="badge-link" style="text-decoration:none;">
     <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff">
   </a>
-  <a href="https://docs.pydantic.dev/latest/" class="badge-link" style="text-decoration:none;">
+  <a href="https://github.com/astral-sh/ty" class="badge-link" style="text-decoration:none;">
+    <img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ty/main/assets/badge/v0.json" alt="ty">
+  </a>
+  <a href="https://docs.pydantic.dev/latest" class="badge-link" style="text-decoration:none;">
     <img src="https://img.shields.io/badge/Pydantic-v2-FF43A1?logo=pydantic&logoColor=white" alt="Pydantic v2">
   </a>
   <a href="https://opensource.org/licenses/MIT" class="badge-link" style="text-decoration:none;">
     <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License">
   </a>
-  <a href="https://Hydrowelder.github.io/trendify/" class="badge-link" style="text-decoration:none;">
+  <a href="https://hydrowelder.github.io/trendify" class="badge-link" style="text-decoration:none;">
     <img src="https://img.shields.io/badge/docs-GitHub_Pages-blue.svg" alt="Documentation">
+  </a>
+  <a href="https://pepy.tech/projects/trendify" class="badge-link" style="text-decoration:none;">
+    <img src="https://static.pepy.tech/personalized-badge/trendify?period=monthly&units=INTERNATIONAL_SYSTEM&left_color=GREY&right_color=BLUE&left_text=downloads%2Fmonth" alt="PyPI Downloads">
   </a>
 </p>
 
@@ -54,13 +61,13 @@ Install the package via your preferred manager:
 
 === "`uv`"
 
-    ```bash linenums="0"
+    ``` bash linenums="0"
     uv add trendify2
     ```
 
 === "`pip`"
 
-    ```bash linenums="0"
+    ``` bash linenums="0"
     pip install trendify2
     ```
 

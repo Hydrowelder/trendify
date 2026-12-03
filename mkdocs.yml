@@ -6,6 +6,7 @@ repo_url: https://github.com/Hydrowelder/trendify
 repo_name: trendify
 remote_branch: gh-pages
 remote_name: origin
+edit_uri: edit/main/docs/
 
 hooks:
   - docs/hooks.py

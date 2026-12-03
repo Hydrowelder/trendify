@@ -26,6 +26,7 @@ from trendify.plotting.trace import Trace2D
 from trendify.store.record_store import RecordStore
 from trendify.viewer.app import close_runners, create_app, make_server
 from trendify.viewer.routes import api, pages
+from trendify.viewer.tag_tree import TagNode
 
 TAG = quote(json.dumps("scatter"))
 
@@ -67,7 +68,7 @@ def _root_absolute_urls(html: str) -> list[str]:
 
 def _base_path(html: str) -> str | None:
     match = re.search(r'<meta name="trendify-base"\s+content="([^"]*)"', html)
-    return match.group(1) if match else None
+    return str(match.group(1)) if match else None
 
 
 class TestMounting:
@@ -147,7 +148,7 @@ class TestEventLoop:
     def test_a_slow_request_does_not_block_the_hosts_other_endpoints(
         self, make_viewer: Callable[..., FastAPI], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        def slow_tag_tree(store: RecordStore) -> list:
+        def slow_tag_tree(store: RecordStore) -> list[TagNode]:
             time.sleep(0.4)
             return []
 
@@ -267,8 +268,8 @@ class TestCors:
             assert response.headers["access-control-allow-origin"] == self.HOST_ORIGIN
 
 
-def _slow_tag_tree(seconds: float) -> Callable[[RecordStore], list]:
-    def slow(store: RecordStore) -> list:
+def _slow_tag_tree(seconds: float) -> Callable[[RecordStore], list[TagNode]]:
+    def slow(store: RecordStore) -> list[TagNode]:
         time.sleep(seconds)
         return []
 

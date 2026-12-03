@@ -17,6 +17,8 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from trendify.styling.interp import InterpMode
+
 camel_case_dict = ConfigDict(
     alias_generator=to_camel,
     populate_by_name=True,
@@ -35,28 +37,6 @@ class LineMode(StrEnum):
 
     LINES_AND_MARKERS = "lines+markers"
     """Connected line with point markers."""
-
-
-class InterpMode(StrEnum):
-    """Line interpolation method between data points."""
-
-    LINEAR = "linear"
-    """Straight segments between points."""
-
-    SPLINE = "spline"
-    """Smooth cubic spline."""
-
-    HV = "hv"
-    """Horizontal then vertical step."""
-
-    VH = "vh"
-    """Vertical then horizontal step."""
-
-    HVH = "hvh"
-    """Horizontal-vertical-horizontal step."""
-
-    VHV = "vhv"
-    """Vertical-horizontal-vertical step."""
 
 
 class HoverMode(StrEnum):
@@ -89,8 +69,9 @@ class PlotConfig(BaseModel):
     line_mode: LineMode = LineMode.LINES_AND_MARKERS
     """Whether traces render as lines, markers, or both."""
 
-    interp: InterpMode = InterpMode.LINEAR
-    """Interpolation method drawn between data points."""
+    interp: InterpMode | None = None
+    """Interpolation method drawn between data points. `None` keeps each trace's own
+    `Trace2D.interp`."""
 
     hover: HoverMode = HoverMode.CLOSEST
     """Tooltip behavior on hover."""

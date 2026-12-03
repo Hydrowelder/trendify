@@ -1,14 +1,52 @@
 """
 `Color`: the Tailwind CSS color palette as a `StrEnum` of hex values, for consistent styling
-defaults across `Pen`/`Marker`/`HistogramStyle` and friends.
+defaults across `Pen`/`Marker`/`HistogramStyle` and friends. Also `ColorSpec`, the field type
+for any matplotlib color, and `to_css_rgba` for handing such a color to Plotly.
 """
 
 import logging
 from enum import StrEnum
+from typing import Annotated
+
+from matplotlib.colors import to_rgba
+from pydantic import AfterValidator
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["Color"]
+__all__ = ["Color", "ColorSpec", "to_css_rgba"]
+
+_ColorValue = tuple[float, float, float] | tuple[float, float, float, float] | str
+
+
+def _check_color(value: _ColorValue) -> _ColorValue:
+    # Fails while records are being generated rather than later in a render worker.
+    # `to_rgba` raises `ValueError` on its own, with the offending value in the message.
+    to_rgba(value)
+    return value
+
+
+ColorSpec = Annotated[_ColorValue, AfterValidator(_check_color)]
+"""A validated matplotlib color: a name, a hex string (`#RRGGBB` or `#RRGGBBAA`), or an
+RGB/RGBA tuple of values from 0 to 1."""
+
+
+def to_css_rgba(color: _ColorValue, alpha_scale: float = 1.0) -> str:
+    """
+    Converts any matplotlib color to a CSS `rgba(r,g,b,a)` string, for Plotly, which doesn't
+    understand matplotlib-only color forms (`"k"`, `"tab:blue"`, 0-1 tuples).
+
+    Args:
+        color (ColorSpec): color to convert
+        alpha_scale (float): multiplier applied to the color's own alpha
+
+    Returns:
+        (str): the color as `rgba(r, g, b, a)`, with r,g,b from 0-255 and a from 0-1
+
+    """
+    r, g, b, a = to_rgba(color)
+    # `float` because matplotlib returns an int alpha for some named colors.
+    alpha = float(a * alpha_scale)
+    return f"rgba({round(r * 255)}, {round(g * 255)}, {round(b * 255)}, {alpha})"
 
 
 class Color(StrEnum):

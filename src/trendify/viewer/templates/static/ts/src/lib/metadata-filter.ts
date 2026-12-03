@@ -84,13 +84,17 @@ function matchesCondition(
   }
 }
 
+/** `meta` of a reference overlay with no metadata of its own (`figure.py`'s `OVERLAY_META`). */
+const OVERLAY_META = "trendify:overlay";
+
 /**
  * Whether `meta` (a trace's Plotly `meta` field -- possibly `undefined` for a trace whose
  * record had no metadata) satisfies every one of `conditions` (AND). An empty `conditions`
- * list always matches: that's the "no filter" state.
+ * list always matches: that's the "no filter" state. Reference overlays always match too, so
+ * filtering the data doesn't hide the limits drawn around it.
  */
 export function matchesMetadataFilter(meta: unknown, conditions: MetadataCondition[]): boolean {
-  if (conditions.length === 0) return true;
+  if (conditions.length === 0 || meta === OVERLAY_META) return true;
   if (typeof meta !== "object" || meta === null) return false;
   return conditions.every((condition) =>
     matchesCondition(meta as Record<string, string>, condition),

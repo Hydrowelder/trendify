@@ -20,7 +20,7 @@ repos:
       - id: uv-export
   - repo: https://github.com/astral-sh/ty-pre-commit
     # ty version.
-    rev: v0.0.89
+    rev: v1.0.0
     hooks:
       - id: ty
         # ty checks against the project environment that `uv check` syncs from uv.lock, not

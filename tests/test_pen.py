@@ -14,7 +14,7 @@ from trendify.styling.marker import Marker
 
 
 def _trace_mode(pf: PlotlyFigure) -> str | None:
-    return cast("tuple[go.Scatter, ...]", pf.fig.data)[0].mode
+    return cast("str | None", cast("tuple[go.Scatter, ...]", pf.fig.data)[0].mode)
 
 
 def _parse_rgba(s: str) -> tuple[float, float, float, float]:

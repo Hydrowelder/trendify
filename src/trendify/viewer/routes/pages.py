@@ -11,6 +11,7 @@ import logging
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
 
 from trendify.viewer.hydration import RunnerClosed
 from trendify.viewer.tag_tree import build_tag_tree
@@ -34,6 +35,7 @@ async def index(request: Request) -> HTMLResponse:
             status_code=503, detail="The viewer is shutting down."
         ) from error
     root_path = request.scope.get("root_path", "").rstrip("/")
-    return request.app.state.templates.TemplateResponse(
+    templates: Jinja2Templates = request.app.state.templates
+    return templates.TemplateResponse(
         request, "index.html", {"tag_tree": tag_tree, "root_path": root_path}
     )

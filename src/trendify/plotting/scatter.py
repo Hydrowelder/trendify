@@ -14,10 +14,10 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-import plotly.graph_objects as go
 from pydantic import ConfigDict
 
 from trendify.formats.format2d import XYData
+from trendify.plotting._angles import axes_x
 from trendify.plotting.figure import PlotlyFigure
 from trendify.styling.marker import Marker
 from trendify.typing import VecN
@@ -54,7 +54,7 @@ class Scatter2D(XYData):
             ax (Axes): axes to which xy data should be plotted
 
         """
-        ax.scatter(self.x, self.y, **self.marker.as_scatter_plot_kwargs())
+        ax.scatter(axes_x(ax, self.x), self.y, **self.marker.as_scatter_plot_kwargs())
 
     def add_to_plotly(self, plotly_figure: PlotlyFigure) -> PlotlyFigure:
         legend_key = f"{self.marker.label}_{self.marker.color}_{self.marker.symbol}"
@@ -71,28 +71,26 @@ class Scatter2D(XYData):
             f"{metadata_html}<extra></extra>"
         )
 
-        plotly_figure.fig.add_trace(
-            go.Scatter(
-                x=self.x,
-                y=self.y,
-                name=self.marker.label,
-                mode="markers",
-                marker=dict(
-                    color=self.marker.rgba,
-                    size=self.marker.size,
-                    symbol=self.marker.plotly_symbol,
-                ),
-                zorder=int(self.marker.zorder),
-                legendgroup=legend_key,
-                hovertemplate=hovertemplate,
-                hoverlabel=dict(
-                    bgcolor=self.marker.rgba,
-                    font=dict(color=self.marker.get_contrast_color()),
-                ),
-                showlegend=(
-                    True if legend_key not in plotly_figure.legend_groups else False
-                ),
-            )
+        plotly_figure.add_xy_trace(
+            self.x,
+            self.y,
+            name=self.marker.label,
+            mode="markers",
+            marker=dict(
+                color=self.marker.rgba,
+                size=self.marker.size,
+                symbol=self.marker.plotly_symbol,
+            ),
+            zorder=int(self.marker.zorder),
+            legendgroup=legend_key,
+            hovertemplate=hovertemplate,
+            hoverlabel=dict(
+                bgcolor=self.marker.rgba,
+                font=dict(color=self.marker.get_contrast_color()),
+            ),
+            showlegend=(
+                True if legend_key not in plotly_figure.legend_groups else False
+            ),
         )
 
         if legend_key not in plotly_figure.legend_groups:

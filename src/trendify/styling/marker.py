@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 from matplotlib.colors import to_rgba
@@ -154,7 +155,7 @@ class Marker(HashableBase):
             return (
                 channel / 12.92
                 if channel <= 0.03928
-                else ((channel + 0.055) / 1.055) ** 2.4
+                else math.pow((channel + 0.055) / 1.055, 2.4)
             )
 
         color_luminance = (

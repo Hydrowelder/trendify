@@ -79,7 +79,7 @@ class Record(BaseModel):
 
     model_config = ConfigDict(extra="allow")
 
-    def append_to_list(self, to_add_to: list) -> Self:
+    def append_to_list(self, to_add_to: list[Any]) -> Self:
         """
         Appends self to list.
 

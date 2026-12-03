@@ -112,10 +112,13 @@ export function getPlot(
   const params = new URLSearchParams({
     tag: JSON.stringify(tag),
     line_mode: config.lineMode ?? "lines+markers",
-    interp: config.interp ?? "linear",
     hover: config.hover ?? "closest",
     show_spike: String(config.showSpike ?? false),
   });
+  // Left out, each trace keeps its own `Trace2D.interp`.
+  if (config.interp != null) {
+    params.set("interp", config.interp);
+  }
   if (config.maxPoints != null) {
     params.set("max_points", String(config.maxPoints));
   }

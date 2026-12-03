@@ -16,6 +16,7 @@ import re
 import sys
 import textwrap
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).parent.parent
 TS_OUT = (
@@ -34,7 +35,9 @@ def _ref_name(ref: str) -> str:
     return ref.rsplit("/", 1)[-1]
 
 
-def _schema_to_ts(node: dict, defs: dict, extra_unions: dict[str, str]) -> str:
+def _schema_to_ts(
+    node: dict[str, Any], defs: dict[str, Any], extra_unions: dict[str, str]
+) -> str:
     """Recursively convert a JSON Schema node to a TypeScript type string."""
     if "$ref" in node:
         return _ref_name(node["$ref"])
@@ -112,9 +115,9 @@ def _singularize(name: str) -> str:
 
 
 def _props_to_ts_lines(
-    props: dict,
+    props: dict[str, Any],
     required: set[str],
-    defs: dict,
+    defs: dict[str, Any],
     extra_unions: dict[str, str],
 ) -> list[str]:
     """Return one '  field?: Type;' string per property."""
@@ -143,7 +146,10 @@ def _props_to_ts_lines(
 
 
 def _def_to_ts(
-    name: str, schema: dict, defs: dict, extra_unions: dict[str, str]
+    name: str,
+    schema: dict[str, Any],
+    defs: dict[str, Any],
+    extra_unions: dict[str, str],
 ) -> str:
     """Convert one $defs entry to a TypeScript type or interface block."""
     # StrEnum / Literal  →  export type Name = "a" | "b"; + runtime values array
@@ -169,7 +175,9 @@ def _def_to_ts(
     return f"// Unhandled $def: {name}\n"
 
 
-def _top_level_interface(schema: dict, defs: dict, extra_unions: dict[str, str]) -> str:
+def _top_level_interface(
+    schema: dict[str, Any], defs: dict[str, Any], extra_unions: dict[str, str]
+) -> str:
     """Generate the top-level model (PlotConfig) as an interface."""
     name = schema.get("title", "PlotConfig")
     desc = schema.get("description", "")
@@ -192,7 +200,7 @@ def main() -> None:
     from trendify.viewer.plot_config import PlotConfig
 
     schema = PlotConfig.model_json_schema()
-    defs: dict = schema.get("$defs", {})
+    defs: dict[str, Any] = schema.get("$defs", {})
 
     blocks: list[str] = []
     extra_unions: dict[str, str] = {}
