@@ -21,7 +21,7 @@ export const LINE_MODE_VALUES: LineMode[] = ["lines", "markers", "lines+markers"
 /** Complete serialisable state of a dashboard plot. */
 export interface PlotConfig {
   lineMode?: LineMode;
-  interp?: InterpMode;
+  interp?: InterpMode | null;
   hover?: HoverMode;
   showSpike?: boolean;
   maxPoints?: number | null;
@@ -74,15 +74,22 @@ export const PLOT_CONFIG_SCHEMA: JsonSchemaNode = {
       "default": "lines+markers"
     },
     "interp": {
-      "$ref": "#/$defs/InterpMode",
-      "default": "linear"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/InterpMode"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "hover": {
       "$ref": "#/$defs/HoverMode",
       "default": "closest"
     },
     "showSpike": {
-      "default": false,
+      "default": true,
       "title": "Showspike",
       "type": "boolean"
     },

@@ -7,11 +7,13 @@ from __future__ import annotations
 import logging
 from enum import StrEnum
 
+import numpy as np
 from matplotlib.axes import Axes
 from pydantic import ConfigDict
 
 from trendify.base.pen import Pen
 from trendify.formats.format2d import PlottableData2D
+from trendify.plotting._angles import axes_x
 from trendify.plotting.figure import PlotlyFigure
 
 __all__ = ["AxLine", "LineOrientation"]
@@ -59,12 +61,43 @@ class AxLine(PlottableData2D):
             case LineOrientation.HORIZONTAL:
                 ax.axhline(y=self.value, **self.pen.as_scatter_plot_kwargs())
             case LineOrientation.VERTICAL:
-                ax.axvline(x=self.value, **self.pen.as_scatter_plot_kwargs())
+                ax.axvline(
+                    x=axes_x(ax, self.value), **self.pen.as_scatter_plot_kwargs()
+                )
             case _:
                 logger.error(f"Unrecognized line orientation {self.orientation}")
 
+    def _add_to_polar_plotly(self, plotly_figure: PlotlyFigure) -> PlotlyFigure:
+        """
+        Plotly has no full-width lines on polar axes, so a horizontal line (fixed radius) is
+        drawn as a circle and a vertical one (fixed angle) as a ray out to the edge.
+        """
+        if self.orientation == LineOrientation.HORIZONTAL:
+            theta = np.linspace(0, plotly_figure.full_turn, 181)
+            radius = np.full_like(theta, self.value)
+        else:
+            theta = np.full(2, self.value)
+            radius = np.array(plotly_figure.radial_span())
+        plotly_figure.add_xy_trace(
+            theta,
+            radius,
+            overlay=True,
+            name=self.pen.label,
+            mode="lines",
+            line=dict(
+                color=self.pen.rgba,
+                width=self.pen.size,
+                dash=self.pen._convert_linestyle_to_plotly(),
+            ),
+            hoverinfo="name" if self.pen.label else "skip",
+            showlegend=False,
+        )
+        return plotly_figure
+
     def add_to_plotly(self, plotly_figure: PlotlyFigure) -> PlotlyFigure:
         """Add axis line to plotly figure without showing it in the legend"""
+        if plotly_figure.polar:
+            return self._add_to_polar_plotly(plotly_figure)
         match self.orientation:
             case LineOrientation.HORIZONTAL:
                 plotly_figure.fig.add_hline(
@@ -81,16 +114,17 @@ class AxLine(PlottableData2D):
                     showlegend=False,  # Do not show in the legend
                     opacity=self.pen.alpha if self.pen else None,
                 )
-                plotly_figure.fig.add_annotation(
-                    x=1.0,
-                    y=self.value,
-                    xref="paper",  # Reference to the entire plotting area
-                    yref="y",
-                    text=self.pen.label,
-                    showarrow=False,  # Hide the arrow if not needed
-                    xanchor="left",
-                    yanchor="middle",  # Center the text horizontally with the vline
-                )
+                # Without text Plotly writes "new text", so no label means no annotation.
+                if self.pen.label:
+                    plotly_figure.add_data_annotation(
+                        x=1.0,
+                        y=self.value,
+                        xref="paper",  # Reference to the entire plotting area
+                        text=self.pen.label,
+                        showarrow=False,  # Hide the arrow if not needed
+                        xanchor="left",
+                        yanchor="middle",  # Center the text horizontally with the vline
+                    )
             case LineOrientation.VERTICAL:
                 plotly_figure.fig.add_vline(
                     x=self.value,
@@ -106,15 +140,16 @@ class AxLine(PlottableData2D):
                     showlegend=False,  # Do not show in the legend
                     opacity=self.pen.alpha if self.pen else None,
                 )
-                plotly_figure.fig.add_annotation(
-                    x=self.value,
-                    y=1.0,  # Position slightly above the plot area
-                    yref="paper",  # Reference to the entire plotting area
-                    text=self.pen.label,
-                    showarrow=False,  # Hide the arrow if not needed
-                    xanchor="center",  # Center the text horizontally with the vline
-                    yanchor="bottom",
-                )
+                if self.pen.label:
+                    plotly_figure.add_data_annotation(
+                        x=self.value,
+                        y=1.0,  # Position slightly above the plot area
+                        yref="paper",  # Reference to the entire plotting area
+                        text=self.pen.label,
+                        showarrow=False,  # Hide the arrow if not needed
+                        xanchor="center",  # Center the text horizontally with the vline
+                        yanchor="bottom",
+                    )
             case _:
                 logger.error(f"Unrecognized line orientation {self.orientation}")
                 return plotly_figure

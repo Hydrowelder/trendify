@@ -105,8 +105,10 @@
 
         <div class="flex items-center gap-1.5">
             <label class="text-slate-500 dark:text-slate-400">Interp</label>
-            <select x-model="config.interp"
+            <select :value="config.interp ?? ''"
+                    @change="config.interp = $event.target.value || null"
                     class="rounded border border-slate-400/40 bg-slate-100 px-2 py-1 dark:bg-slate-800">
+                <option value="">As authored</option>
                 <option value="linear">Linear</option>
                 <option value="spline">Spline</option>
                 <option value="hv">Step (h→v)</option>

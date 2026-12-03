@@ -17,10 +17,14 @@ from pydantic import BaseModel
 
 from trendify.base.helpers import Tag
 from trendify.base.pen import Pen
+from trendify.plotting._angles import axes_vertices, axes_x
+from trendify.plotting.annotation import Annotation2D
 from trendify.plotting.axline import AxLine, LineOrientation
+from trendify.plotting.axspan import AxSpan
 from trendify.plotting.figure import SingleAxisFigure
 from trendify.plotting.point import Point2D
 from trendify.plotting.scatter import Scatter2D
+from trendify.plotting.shape import Shape2D
 from trendify.plotting.trace import Trace2D
 
 __all__ = ["XYDataPlotter"]
@@ -95,14 +99,17 @@ def _plot_traces(ax: Axes, traces: list[Trace2D]) -> None:
     Traces with markers or no line are drawn individually afterward, so at an equal z-order
     they paint over the batched lines.
     """
-    plain = [t for t in traces if t.marker is None and t.pen.linestyle is not None]
+    lines = [t for t in traces if not t.draws_only_fill]
+    plain = [t for t in lines if t.marker is None and t.pen.linestyle is not None]
     if plain:
         _add_batched_lines(
-            ax, [np.column_stack([t.x, t.y]) for t in plain], [t.pen for t in plain]
+            ax,
+            [axes_vertices(ax, t.interp.interpolate(t.x, t.y)[0]) for t in plain],
+            [t.pen for t in plain],
         )
-    for trace in traces:
+    for trace in lines:
         if trace.marker is not None or trace.pen.linestyle is None:
-            trace.plot_to_ax(ax)
+            trace.plot_line(ax)
 
 
 def _plot_axlines(ax: Axes, axlines: list[AxLine]) -> None:
@@ -148,9 +155,13 @@ class XYDataPlotter(BaseModel):
         axlines: list[AxLine],
         scatters: list[Scatter2D],
         saf: SingleAxisFigure | None = None,
+        shapes: list[Shape2D] | None = None,
+        annotations: list[Annotation2D] | None = None,
+        spans: list[AxSpan] | None = None,
     ) -> SingleAxisFigure:
         """
-        Plots points (scattered, grouped by marker), scatters, traces, and axlines onto `saf`.
+        Plots shapes, points (scattered, grouped by marker), scatters, traces, axlines, and
+        annotations onto `saf`.
 
         Args:
             tag (Tag): tag these records belong to (used only if a new figure is created)
@@ -161,6 +172,10 @@ class XYDataPlotter(BaseModel):
             scatters (list[Scatter2D]): bulk scatter arrays to plot, each already carrying
                 its own single shared `Marker`
             saf (SingleAxisFigure | None): figure to draw onto; a new one is created if `None`
+            shapes (list[Shape2D] | None): shapes, drawn first so data at the same z-order
+                sits on top of them
+            annotations (list[Annotation2D] | None): text labels
+            spans (list[AxSpan] | None): bands across the plot, drawn underneath everything
 
         Returns:
             (SingleAxisFigure): the figure drawn onto
@@ -173,6 +188,15 @@ class XYDataPlotter(BaseModel):
             f"Plotting {len(points)} point(s), {len(traces)} trace(s), {len(axlines)} "
             f"axline(s), {len(scatters)} scatter(s) for {tag = }"
         )
+        # Bands and shaded regions go underneath everything else.
+        for span in spans or []:
+            span.plot_to_ax(saf.ax)
+        for trace in traces:
+            trace.plot_fill(saf.ax)
+
+        for shape in shapes or []:
+            shape.plot_to_ax(saf.ax)
+
         if points:
             markers = set(p.marker for p in points)
             for marker in markers:
@@ -181,15 +205,24 @@ class XYDataPlotter(BaseModel):
                 y = [p.y for p in matching_points]
                 if x and y:
                     if marker is not None:
-                        saf.ax.scatter(x, y, **marker.as_scatter_plot_kwargs())
+                        saf.ax.scatter(
+                            axes_x(saf.ax, x), y, **marker.as_scatter_plot_kwargs()
+                        )
                     else:
-                        saf.ax.scatter(x, y)
+                        saf.ax.scatter(axes_x(saf.ax, x), y)
 
         for scatter in scatters:
             scatter.plot_to_ax(saf.ax)
 
         _plot_traces(saf.ax, traces)
-        _plot_axlines(saf.ax, axlines)
+        if saf.ax.name == "polar":
+            # Only `axhline`/`axvline` bend a line along polar axes; a batch would cut chords.
+            for axline in axlines:
+                axline.plot_to_ax(saf.ax)
+        else:
+            _plot_axlines(saf.ax, axlines)
+        for annotation in annotations or []:
+            annotation.plot_to_ax(saf.ax)
         saf.ax.autoscale_view()
 
         return saf

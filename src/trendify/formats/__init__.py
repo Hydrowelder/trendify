@@ -4,8 +4,10 @@ from trendify.formats import format2d
 from trendify.formats import table
 
 from trendify.formats.format2d import (
+    AngleUnit,
     AxisScale,
     Format2D,
+    PlotType,
     PlottableData2D,
     Rastered,
     Vector,
@@ -16,8 +18,10 @@ from trendify.formats.table import (
 )
 
 __all__ = [
+    "AngleUnit",
     "AxisScale",
     "Format2D",
+    "PlotType",
     "PlottableData2D",
     "Rastered",
     "TableEntry",

@@ -33,11 +33,14 @@ from pydantic import BaseModel
 from trendify.base.helpers import Tag
 from trendify.formats.format2d import Format2D
 from trendify.generator.table_builder import TableBuilder
+from trendify.plotting.annotation import Annotation2D
 from trendify.plotting.axline import AxLine
+from trendify.plotting.axspan import AxSpan
 from trendify.plotting.figure import PlotlyFigure
 from trendify.plotting.histogram import HistogramEntry
 from trendify.plotting.point import Point2D
 from trendify.plotting.scatter import Scatter2D
+from trendify.plotting.shape import Shape2D
 from trendify.plotting.trace import Trace2D
 from trendify.store.record_store import RecordStore
 from trendify.store.tags import decode_tag
@@ -251,15 +254,18 @@ def _downsample_xy(
     coverage across the x range regardless of variable point spacing, rather than just keeping
     every Nth point (which would over-represent densely-sampled regions).
     """
-    n = len(x)
-    if n <= max_points:
+    if len(x) <= max_points:
         return x, y
+    indices = _downsample_indices(x, max_points)
+    return [x[i] for i in indices], [y[i] for i in indices]
 
+
+def _downsample_indices(x: list[float], max_points: int) -> list[int]:
+    """The indices `_downsample_xy` keeps out of `x`."""
+    n = len(x)
     x_min, x_max = x[0], x[-1]
     if x_max == x_min:
-        stride = max(1, n // max_points)
-        indices = range(0, n, stride)
-        return [x[i] for i in indices], [y[i] for i in indices]
+        return list(range(0, n, max(1, n // max_points)))
 
     span = x_max - x_min
     seen: set[int] = set()
@@ -269,7 +275,24 @@ def _downsample_xy(
         if bucket not in seen:
             seen.add(bucket)
             indices.append(i)
-    return [x[i] for i in indices], [y[i] for i in indices]
+    return indices
+
+
+def _apply_to_trace(
+    trace: Trace2D, interp: InterpMode | None, max_points: int | None
+) -> Trace2D:
+    """
+    Applies the viewer's interpolation and downsampling settings to a trace record. Shading
+    is built from the record, so doing it here keeps it on the same points as its line.
+    """
+    update: dict[str, Any] = {} if interp is None else {"interp": interp}
+    if trace.fill is not None and max_points is not None and len(trace.x) > max_points:
+        keep = _downsample_indices(_plain_list(trace.x), max_points)
+        for name in ("x", "y", "fill_to"):
+            values = getattr(trace, name)
+            if np.ndim(values):
+                update[name] = np.asarray(values)[keep]
+    return trace.model_copy(update=update) if update else trace
 
 
 @router.get("/plot", response_model=PlotResponse)
@@ -277,7 +300,7 @@ async def get_plot(
     tag: str,
     request: Request,
     line_mode: LineMode = LineMode.LINES_AND_MARKERS,
-    interp: InterpMode = InterpMode.LINEAR,
+    interp: InterpMode | None = None,
     hover: HoverMode = HoverMode.CLOSEST,
     show_spike: bool = False,
     max_points: int | None = Query(None, gt=0, le=_MAX_POINTS_LIMIT),
@@ -287,6 +310,9 @@ async def get_plot(
     the static Plotly/matplotlib renderers (`generator.render._render_tag_assets`): every
     `PlottableData2D` record sharing `tag` is added to one shared `PlotlyFigure`, then that
     tag's `Format2D` (if any) is applied.
+
+    `interp` left unset keeps each trace's own `Trace2D.interp`. Reference overlays (shapes,
+    and lines or text drawn as traces on polar plots) are exempt from the trace overrides.
 
     `line_mode`/`interp`/`hover`/`show_spike`/`max_points` are the dashboard's view-only
     `PlotConfig` settings (`viewer.plot_config`), applied as a post-process pass over the
@@ -311,12 +337,30 @@ async def get_plot(
         axlines = store.get_records_of_type(AxLine, tag=decoded_tag)
         histogram_entries = store.get_records_of_type(HistogramEntry, tag=decoded_tag)
 
-        figure = PlotlyFigure.new(decoded_tag)
-        for record in (*points, *traces, *scatters, *axlines, *histogram_entries):
-            figure.add_record(record)
+        shapes = store.get_records_of_type(Shape2D, tag=decoded_tag)
+        annotations = store.get_records_of_type(Annotation2D, tag=decoded_tag)
 
-        if not figure.fig.data:
+        traces = [_apply_to_trace(trace, interp, max_points) for trace in traces]
+
+        figure = PlotlyFigure.new(decoded_tag, format2d)
+        if figure.polar:
+            histogram_entries = []
+        spans = store.get_records_of_type(AxSpan, tag=decoded_tag)
+        # Shapes go first so data draws over them. Axis lines and spans follow the data,
+        # since an open side of theirs is measured from it.
+        records = (*shapes, *points, *traces, *scatters, *axlines, *histogram_entries)
+        if not (records or spans or annotations):
             return PlotResponse(available=False, data=[], layout={})
+        for record in records:
+            figure.add_record(record)
+        first_span_trace = len(figure.fig.data)
+        for span in spans:
+            figure.add_record(span)
+        if figure.polar:  # cartesian spans are shapes, already layered underneath
+            figure.move_traces_to_back(first_span_trace)
+        for annotation in annotations:
+            figure.add_record(annotation)
+        figure.anchor_autorange()
 
         if format2d is not None:
             figure.apply_format(format2d)
@@ -325,20 +369,25 @@ async def get_plot(
         traces_json = cast(list[dict[str, Any]], raw["data"])
         layout_json = cast(dict[str, Any], raw["layout"])
 
-        for trace in traces_json:
-            if trace.get("type") != "scatter":
+        x_key, y_key = ("theta", "r") if figure.polar else ("x", "y")
+        for index, trace in enumerate(traces_json):
+            if trace.get("type") not in ("scatter", "scatterpolar"):
+                continue
+            trace[x_key] = _plain_list(trace.get(x_key))
+            trace[y_key] = _plain_list(trace.get(y_key))
+            if index in figure.fixed_traces:
                 continue
             trace["mode"] = line_mode.value
-            trace.setdefault("line", {})["shape"] = interp.value
-            trace["x"] = _plain_list(trace.get("x"))
-            trace["y"] = _plain_list(trace.get("y"))
-            if max_points is not None and len(trace["x"]) > max_points:
-                trace["x"], trace["y"] = _downsample_xy(
-                    trace["x"], trace["y"], max_points
+            polar_shapes = (InterpMode.LINEAR, InterpMode.SPLINE)
+            if interp is not None and (not figure.polar or interp in polar_shapes):
+                trace.setdefault("line", {})["shape"] = interp.value
+            if max_points is not None and len(trace[x_key]) > max_points:
+                trace[x_key], trace[y_key] = _downsample_xy(
+                    trace[x_key], trace[y_key], max_points
                 )
 
         layout_json["hovermode"] = False if hover == HoverMode.NONE else hover.value
-        if show_spike:
+        if show_spike and not figure.polar:
             for axis_key in ("xaxis", "yaxis"):
                 axis = layout_json.setdefault(axis_key, {})
                 axis["showspikes"] = True

@@ -2,6 +2,23 @@
 
 ## Version 2.0.5 (2026-12-02)
 
+- Added shapes to plots with `Shape2D`: `Rectangle`, `Circle`, `Ellipse`, or `Polygon`, each with its own outline, fill style, and legend label
+- Added shaded regions to lines with `Trace2D(fill=...)`: to a value, between two curves, or all the way up, down, left, or right (`fill_to`)
+- Added `AxSpan` for bands across the whole plot, such as spec limits or event windows. Leave one side open to shade to the edge
+    - The viewer shows hatch patterns on these bands as plain fills
+- Added `Format2D(equal_aspect=True)` to scale both axes equally, so circles look round
+- Shapes and shaded lines can be filled with a color, a hatch pattern, or both, using `FillStyle`
+- Added text labels pinned to data points with `Annotation2D`, with optional offset, arrow, and background box
+- Added line interpolation with `Trace2D(interp=...)`: straight, smooth spline, or four kinds of steps
+    - The viewer's "Interp" menu now defaults to "As authored" and only overrides your lines when you pick something else
+- Added polar plots with `Format2D(plot_type="polar")`, where x is the angle and y is the radius
+    - Give angles in radians (default) or degrees with `angle_unit="degrees"`
+    - Label the angle ticks in degrees (default) or multiples of π with `angle_labels="radians"`
+    - Histograms are not drawn on polar plots
+    - In the viewer, polar annotations show their text without offsets, arrows, or boxes, and hatch patterns appear as plain fills
+- Fixed the viewer reporting no data for plots that only contain axis lines
+- Fixed `Legend(visible=False)` being ignored in saved images
+- Fixed axis lines in the viewer showing the words "new text" when they had no label, and labels landing in the wrong place on log axes
 - Added new color options for plots. They support transparency and apply to both saved images and the viewer
     - Backgrounds for the whole figure (`Format2D(background_color=...)`) or just the plot area (`plot_background_color`)
     - Titles, labels, and legend text (`text_color`), plus axis lines and tick marks (`axis_color`)

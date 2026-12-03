@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import logging
 
-import plotly.graph_objects as go
 from pydantic import ConfigDict
 
 from trendify.formats.format2d import XYData
@@ -57,30 +56,28 @@ class Point2D(XYData):
             f"{metadata_html}<extra></extra>"
         )
 
-        plotly_figure.fig.add_trace(
-            go.Scatter(
-                x=[self.x],
-                y=[self.y],
-                name=self.marker.label if self.marker else None,
-                mode="markers",
-                marker=dict(
-                    color=self.marker.rgba if self.marker else None,
-                    size=self.marker.size if self.marker else None,
-                    symbol=self.marker.plotly_symbol if self.marker else None,
+        plotly_figure.add_xy_trace(
+            [self.x],
+            [self.y],
+            name=self.marker.label if self.marker else None,
+            mode="markers",
+            marker=dict(
+                color=self.marker.rgba if self.marker else None,
+                size=self.marker.size if self.marker else None,
+                symbol=self.marker.plotly_symbol if self.marker else None,
+            ),
+            zorder=int(self.marker.zorder) if self.marker else None,
+            legendgroup=legend_key,
+            hovertemplate=hovertemplate,
+            hoverlabel=dict(
+                bgcolor=(self.marker.rgba if self.marker else None),
+                font=dict(
+                    color=self.marker.get_contrast_color() if self.marker else None
                 ),
-                zorder=int(self.marker.zorder) if self.marker else None,
-                legendgroup=legend_key,
-                hovertemplate=hovertemplate,
-                hoverlabel=dict(
-                    bgcolor=(self.marker.rgba if self.marker else None),
-                    font=dict(
-                        color=self.marker.get_contrast_color() if self.marker else None
-                    ),
-                ),
-                showlegend=(
-                    True if legend_key not in plotly_figure.legend_groups else False
-                ),
-            )
+            ),
+            showlegend=(
+                True if legend_key not in plotly_figure.legend_groups else False
+            ),
         )
 
         if legend_key and legend_key not in plotly_figure.legend_groups:

@@ -40,7 +40,7 @@ const MAX_HISTORY = 50;
 
 const DEFAULT_CONFIG: PlotConfig = {
   lineMode: "lines+markers",
-  interp: "linear",
+  interp: null,
   hover: "closest",
   showSpike: false,
   maxPoints: null,
@@ -108,6 +108,17 @@ const DARK_THEME_LAYOUT = {
   "hoverlabel.font.color": "#e2e8f0",
 };
 
+// Polar figures have their own axes in place of `xaxis`/`yaxis`; relaying out the cartesian
+// ones on them would make Plotly draw an empty cartesian plot over the polar one.
+function polarThemeLayout(theme: Record<string, string>): Record<string, string> {
+  const shared = Object.entries(theme).filter(([key]) => !/^[xy]axis\./.test(key));
+  const axes = ["angularaxis", "radialaxis"].flatMap((axis) => [
+    [`polar.${axis}.gridcolor`, theme["xaxis.gridcolor"]],
+    [`polar.${axis}.linecolor`, theme["xaxis.linecolor"]],
+  ]);
+  return Object.fromEntries([...shared, ["polar.bgcolor", theme.plot_bgcolor], ...axes]);
+}
+
 /** Looks up a dotted `Plotly.relayout` key (e.g. "xaxis.gridcolor") in a layout object. */
 function layoutValue(layout: unknown, key: string): unknown {
   return key
@@ -118,9 +129,10 @@ function layoutValue(layout: unknown, key: string): unknown {
 /** The active theme's colors, as defaults only: anything the server's layout already sets (from
  * a tag's `Format2D`) is left out, so the theme doesn't paint over it. */
 function currentThemeLayout(serverLayout?: Record<string, unknown>) {
-  const theme = document.documentElement.classList.contains("dark")
+  let theme: Record<string, string> = document.documentElement.classList.contains("dark")
     ? DARK_THEME_LAYOUT
     : LIGHT_THEME_LAYOUT;
+  if (serverLayout?.polar !== undefined) theme = polarThemeLayout(theme);
   return Object.fromEntries(
     Object.entries(theme).filter(([key]) => layoutValue(serverLayout, key) === undefined),
   );
@@ -314,8 +326,11 @@ export function plotView() {
       // legend entry; if filtering happens to remove that specific trace, re-derive it over
       // the survivors so a legend entry doesn't silently vanish while its groupmates are
       // still drawn.
+      // Shaded regions are visited last, so a line's own trace keeps its group's entry.
+      const isShading = (trace: Record<string, unknown>) =>
+        trace.fill === "toself" && (trace.line as { width?: number } | undefined)?.width === 0;
       const seenGroups = new Set<unknown>();
-      for (const trace of survivors) {
+      for (const trace of [...survivors].sort((a, b) => Number(isShading(a)) - Number(isShading(b)))) {
         const group = trace.legendgroup;
         if (group !== undefined && group !== null) {
           trace.showlegend = !seenGroups.has(group);
@@ -331,10 +346,12 @@ export function plotView() {
       // Every re-render replaces the server's fresh (autoranged) layout wholesale, so a
       // previously-captured zoom/pan has to be re-applied on top of it each time -- otherwise
       // changing a setting (or switching tags) would silently reset the user's zoom.
-      if (this.zoomRange?.xaxis) {
+      // A saved cartesian zoom doesn't apply if the tag has since become a polar plot.
+      const polar = response.layout.polar !== undefined;
+      if (!polar && this.zoomRange?.xaxis) {
         layout.xaxis = { ...layout.xaxis, autorange: false, range: this.zoomRange.xaxis };
       }
-      if (this.zoomRange?.yaxis) {
+      if (!polar && this.zoomRange?.yaxis) {
         layout.yaxis = { ...layout.yaxis, autorange: false, range: this.zoomRange.yaxis };
       }
 
