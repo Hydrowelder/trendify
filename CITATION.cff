@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: If trendify helped with your work, please cite it as below, with the version you used.
+type: software
+title: trendify
+abstract: Tools for generating data products, storing, and interacting with them
+authors:
+  - family-names: Knighton
+    given-names: Talbot
+  - family-names: Gable
+    given-names: David
+repository-code: https://github.com/Hydrowelder/trendify
+url: https://hydrowelder.github.io/trendify/
+license: MIT
+keywords:
+  - Data
+  - Products
+  - Process
+  - Post
+  - Database
+  - Visualization
+  - Dashboard
+  - Plotting
+  - Trends
+  - Matplotlib
+  - Plotly

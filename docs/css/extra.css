@@ -120,3 +120,92 @@
   width: 50%;
   height: auto;
 }
+
+/* the last-updated line sits right under the title (javascripts/source-file-top.js), where the theme's gap below a title and its own margins would leave it floating between the two */
+.md-typeset h1:has(+ .md-source-file) {
+  margin-bottom: 0.4em;
+}
+
+.md-typeset h1 + .md-source-file {
+  margin: 0 0 1.5em;
+}
+
+/* an author's avatar in a page's footer (javascripts/author-links.js): it grows on hover and their name shows below it */
+.md-source-file nav .author-avatar-link {
+  position: relative;
+  display: inline-block;
+  margin-right: 0.3rem;
+  vertical-align: middle;
+  line-height: 0;
+}
+
+.md-source-file nav .author-avatar-link img {
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 100%;
+  transition: transform 125ms;
+}
+
+.md-source-file nav .author-avatar-link:hover img,
+.md-source-file nav .author-avatar-link:focus-visible img {
+  transform: scale(1.5);
+}
+
+/* the name is drawn the way the theme draws its own short tooltips (.md-tooltip2 with role="tooltip"): the same colors, corners, shadow, text size, arrow and slide in. the label is ::after and its arrow ::before, both placed from the avatar's center */
+.md-source-file nav .author-avatar-link::before,
+.md-source-file nav .author-avatar-link::after {
+  position: absolute;
+  left: 50%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 0s 0.25s,
+    opacity 0.25s;
+}
+
+.md-source-file nav .author-avatar-link::after {
+  content: attr(data-name);
+  top: calc(100% + 0.6rem);
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.4rem;
+  font-size: 0.55rem;
+  font-weight: 400;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: var(--md-default-fg-color);
+  background-color: var(--md-default-bg-color);
+  box-shadow: var(--md-shadow-z2);
+  transform: translate(-50%, 0.4rem);
+}
+
+.md-source-file nav .author-avatar-link::before {
+  content: "";
+  top: calc(100% + 0.6rem - 0.3rem + 0.025rem);
+  margin-left: -0.3rem;
+  border-right: 0.3rem solid transparent;
+  border-bottom: 0.3rem solid var(--md-default-bg-color);
+  border-left: 0.3rem solid transparent;
+  filter: drop-shadow(0 -1px 0 var(--md-default-fg-color--lightest));
+  transform: translateY(0.4rem);
+}
+
+.md-source-file nav .author-avatar-link:hover::before,
+.md-source-file nav .author-avatar-link:focus-visible::before,
+.md-source-file nav .author-avatar-link:hover::after,
+.md-source-file nav .author-avatar-link:focus-visible::after {
+  opacity: 1;
+  transition:
+    transform 0.4s cubic-bezier(0, 1, 0.35, 1),
+    opacity 0.25s;
+}
+
+.md-source-file nav .author-avatar-link:hover::before,
+.md-source-file nav .author-avatar-link:focus-visible::before {
+  transform: translateY(0);
+}
+
+.md-source-file nav .author-avatar-link:hover::after,
+.md-source-file nav .author-avatar-link:focus-visible::after {
+  transform: translate(-50%, 0);
+}
