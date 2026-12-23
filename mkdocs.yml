@@ -1,7 +1,7 @@
 site_name: trendify
 site_url: https://Hydrowelder.github.io/trendify/
 site_author: Talbot Knighton and David Gable
-copyright: Copyright &copy; 2026 Talbot Knighton and David Gable
+copyright: Copyright &copy; <span class="copyright-year">2026</span> Talbot Knighton and David Gable
 repo_url: https://github.com/Hydrowelder/trendify
 repo_name: trendify
 remote_branch: gh-pages
@@ -19,6 +19,7 @@ watch:
 nav:
   - Home: index.md
   - Changelog: changelog.md
+  - About: about.md
   - User Guide: user-guide.md
 
 theme:
@@ -69,6 +70,23 @@ theme:
 
 plugins:
   - search
+  # the footer of each page shows when it was last changed and who wrote its lines, both
+  # read from git history, so the build needs the full history (the docs workflow
+  # checks out with fetch-depth 0). the footer's author names come from `git blame`, so
+  # the repo's .mailmap merges the commit emails that are one person
+  - git-revision-date-localized:
+      # timeago is the one type that carries the commit time into the browser, where
+      # javascripts/local-time.js shows it in the reader's timezone. a fixed `timezone`
+      # setting could only name one
+      type: timeago
+      exclude:
+        - index.md
+  - git-authors:
+      # the footer would otherwise link each author's commit email address. the names
+      # are linked to GitHub by javascripts/author-links.js instead
+      show_email_address: false
+      exclude:
+        - index.md
   - open-in-new-tab:
       add_icon: true
   - api-autonav:
@@ -78,6 +96,12 @@ plugins:
         # the top-level package re-exports the whole public API through __all__, which
         # would render every class a second time on this one page, so show only its docstring
         "^trendify$":
+          members: false
+        # the same goes for the subpackages, whose pages were the size of all of their
+        # modules' pages together. every member has its own module page
+        '^trendify\.(plotting|base|viewer|generator|formats|store|styling)$':
+          members: false
+        '^trendify\.viewer\.routes$':
           members: false
       exclude:
         # viewer frontend assets (html templates, vendored js and css), no Python to document
@@ -167,9 +191,12 @@ extra_javascript:
   - javascripts/katex.js
   - https://unpkg.com/katex@0/dist/katex.min.js
   - https://unpkg.com/katex@0/dist/contrib/auto-render.min.js
-  - https://unpkg.com/mermaid@10.9.0/dist/mermaid.min.js
   - https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js
   - javascripts/tablesort.js
+  - javascripts/local-time.js
+  - javascripts/author-links.js
+  - javascripts/source-file-top.js
+  - javascripts/copyright-year.js
 
 extra_css:
   - css/extra.css

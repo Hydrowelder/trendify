@@ -39,6 +39,17 @@ repos:
   #       stages: [pre-commit]
   - repo: local
     hooks:
+      - id: gen-citation
+        name: Update the abstract and keywords of CITATION.cff
+        # stdlib only, so pre-commit's own python is enough. It copies the description and
+        # keywords of pyproject.toml into CITATION.cff, so they are written once. It fails
+        # when it changed the file: stage the result and commit again
+        entry: python scripts/gen_citation.py
+        language: python
+        files: ^(pyproject\.toml|CITATION\.cff|scripts/gen_citation\.py)$
+        pass_filenames: false
+  - repo: local
+    hooks:
       - id: act-test
         name: Run GitHub Actions locally (act)
         entry: act -j test
